@@ -1,0 +1,160 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+
+env:
+  NODE_VERSION: '18'
+  AWS_REGION: us-east-1
+  ECR_REPOSITORY: social-media
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    
+    services:
+      mongodb:
+        image: mongo:7
+        ports:
+          - 27017:27017
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+      rabbitmq:
+        image: rabbitmq:3.12-management-alpine
+        ports:
+          - 5672:5672
+          - 15672:15672
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v3
+      with:
+        node-version: ${{ env.NODE_VERSION }}
+        cache: 'npm'
+
+    - name: Install dependencies
+      run: npm ci
+
+    - name: Install service dependencies
+      run: |
+        cd auth-service && npm ci
+        cd ../post-service && npm ci
+        cd ../notification-service && npm ci
+        cd ../api-gateway && npm ci
+        cd ../frontend && npm ci
+
+    - name: Run linter
+      run: npm run lint
+
+    - name: Run unit tests
+      run: npm run test:unit
+      env:
+        JWT_SECRET: test-secret
+        JWT_REFRESH_SECRET: test-refresh-secret
+        MONGODB_URI: mongodb://localhost:27017/test
+
+    - name: Run integration tests
+      run: npm run test:integration
+      env:
+        JWT_SECRET: test-secret
+        JWT_REFRESH_SECRET: test-refresh-secret
+        MONGODB_URI: mongodb://localhost:27017/test
+
+  build:
+    name: Build and Push
+    needs: test
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+
+    - name: Configure AWS credentials
+      uses: aws-actions/configure-aws-credentials@v2
+      with:
+        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        aws-region: ${{ env.AWS_REGION }}
+
+    - name: Login to Amazon ECR
+      id: login-ecr
+      uses: aws-actions/amazon-ecr-login@v1
+
+    - name: Build and push Docker images
+      env:
+        ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+        IMAGE_TAG: ${{ github.sha }}
+      run: |
+        # Build auth service
+        docker build -t $ECR_REGISTRY/$ECR_REPOSITORY/auth-service:$IMAGE_TAG ./auth-service
+        docker push $ECR_REGISTRY/$ECR_REPOSITORY/auth-service:$IMAGE_TAG
+        
+        # Build post service
+        docker build -t $ECR_REGISTRY/$ECR_REPOSITORY/post-service:$IMAGE_TAG ./post-service
+        docker push $ECR_REGISTRY/$ECR_REPOSITORY/post-service:$IMAGE_TAG
+        
+        # Build notification service
+        docker build -t $ECR_REGISTRY/$ECR_REPOSITORY/notification-service:$IMAGE_TAG ./notification-service
+        docker push $ECR_REGISTRY/$ECR_REPOSITORY/notification-service:$IMAGE_TAG
+        
+        # Build api gateway
+        docker build -t $ECR_REGISTRY/$ECR_REPOSITORY/api-gateway:$IMAGE_TAG ./api-gateway
+        docker push $ECR_REGISTRY/$ECR_REPOSITORY/api-gateway:$IMAGE_TAG
+        
+        # Build frontend
+        docker build -t $ECR_REGISTRY/$ECR_REPOSITORY/frontend:$IMAGE_TAG ./frontend
+        docker push $ECR_REGISTRY/$ECR_REPOSITORY/frontend:$IMAGE_TAG
+
+    - name: Update Kubernetes manifests
+      run: |
+        sed -i "s|image:.*|image: $ECR_REGISTRY/$ECR_REPOSITORY/auth-service:$IMAGE_TAG|g" kubernetes/auth-service.yaml
+        sed -i "s|image:.*|image: $ECR_REGISTRY/$ECR_REPOSITORY/post-service:$IMAGE_TAG|g" kubernetes/post-service.yaml
+        sed -i "s|image:.*|image: $ECR_REGISTRY/$ECR_REPOSITORY/notification-service:$IMAGE_TAG|g" kubernetes/notification-service.yaml
+
+  deploy:
+    name: Deploy to EKS
+    needs: build
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+
+    - name: Configure AWS credentials
+      uses: aws-actions/configure-aws-credentials@v2
+      with:
+        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        aws-region: ${{ env.AWS_REGION }}
+
+    - name: Update kubeconfig
+      run: aws eks update-kubeconfig --name social-media-prod --region ${{ env.AWS_REGION }}
+
+    - name: Deploy to Kubernetes
+      run: |
+        kubectl apply -f kubernetes/namespace.yaml
+        kubectl apply -f kubernetes/configmap.yaml
+        kubectl apply -f kubernetes/secrets.yaml
+        kubectl apply -f kubernetes/
+        
+        kubectl rollout status deployment/auth-service -n social-media
+        kubectl rollout status deployment/post-service -n social-media
+        kubectl rollout status deployment/notification-service -n social-media
+        kubectl rollout status deployment/frontend -n social-media
+
+    - name: Verify deployment
+      run: |
+        kubectl get pods -n social-media
+        kubectl get services -n social-media
+        kubectl get ingress -n social-media

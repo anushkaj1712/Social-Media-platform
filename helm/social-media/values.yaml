@@ -1,0 +1,203 @@
+# Production values
+global:
+  environment: production
+  imagePullSecrets: []
+  imageRegistry: 123456789012.dkr.ecr.us-east-1.amazonaws.com
+
+# MongoDB configuration
+mongodb:
+  enabled: true
+  architecture: replicaset
+  replicaCount: 3
+  auth:
+    enabled: true
+    rootPassword: "CHANGE_ME_PROD"
+    database: socialmedia
+  persistence:
+    enabled: true
+    size: 50Gi
+    storageClass: gp2
+  resources:
+    requests:
+      memory: 512Mi
+      cpu: 500m
+    limits:
+      memory: 1Gi
+      cpu: 1000m
+
+# RabbitMQ configuration
+rabbitmq:
+  enabled: true
+  replicaCount: 3
+  auth:
+    username: admin
+    password: "CHANGE_ME_PROD"
+  persistence:
+    enabled: true
+    size: 20Gi
+    storageClass: gp2
+  resources:
+    requests:
+      memory: 512Mi
+      cpu: 500m
+    limits:
+      memory: 1Gi
+      cpu: 1000m
+
+# Redis configuration
+redis:
+  enabled: true
+  architecture: replication
+  replicaCount: 3
+  auth:
+    enabled: true
+    password: "CHANGE_ME_PROD"
+  persistence:
+    enabled: true
+    size: 20Gi
+    storageClass: gp2
+  resources:
+    requests:
+      memory: 256Mi
+      cpu: 250m
+    limits:
+      memory: 512Mi
+      cpu: 500m
+
+# Auth Service
+authService:
+  enabled: true
+  replicaCount: 5
+  image:
+    repository: auth-service
+    tag: latest
+    pullPolicy: Always
+  resources:
+    requests:
+      memory: 256Mi
+      cpu: 250m
+    limits:
+      memory: 512Mi
+      cpu: 500m
+  autoscaling:
+    enabled: true
+    minReplicas: 3
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 70
+    targetMemoryUtilizationPercentage: 80
+  service:
+    port: 5001
+  ingress:
+    enabled: true
+    host: api.socialmedia.com
+    path: /auth
+
+# Post Service
+postService:
+  enabled: true
+  replicaCount: 5
+  image:
+    repository: post-service
+    tag: latest
+    pullPolicy: Always
+  resources:
+    requests:
+      memory: 256Mi
+      cpu: 250m
+    limits:
+      memory: 512Mi
+      cpu: 500m
+  autoscaling:
+    enabled: true
+    minReplicas: 3
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 70
+    targetMemoryUtilizationPercentage: 80
+  service:
+    port: 5002
+  ingress:
+    enabled: true
+    host: api.socialmedia.com
+    path: /posts
+  s3:
+    bucketName: social-media-uploads-prod
+
+# Notification Service
+notificationService:
+  enabled: true
+  replicaCount: 5
+  image:
+    repository: notification-service
+    tag: latest
+    pullPolicy: Always
+  resources:
+    requests:
+      memory: 256Mi
+      cpu: 250m
+    limits:
+      memory: 512Mi
+      cpu: 500m
+  autoscaling:
+    enabled: true
+    minReplicas: 3
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 70
+    targetMemoryUtilizationPercentage: 80
+  service:
+    port: 5003
+    wsPort: 5004
+  ingress:
+    enabled: true
+    host: api.socialmedia.com
+    path: /notifications
+
+# Frontend
+frontend:
+  enabled: true
+  replicaCount: 3
+  image:
+    repository: frontend
+    tag: latest
+    pullPolicy: Always
+  resources:
+    requests:
+      memory: 128Mi
+      cpu: 100m
+    limits:
+      memory: 256Mi
+      cpu: 200m
+  service:
+    port: 3001
+  ingress:
+    enabled: true
+    host: app.socialmedia.com
+    path: /
+
+# Monitoring
+monitoring:
+  enabled: true
+  prometheus:
+    enabled: true
+    retention: 15d
+  grafana:
+    enabled: true
+    adminPassword: "CHANGE_ME_PROD"
+
+# Logging
+logging:
+  enabled: true
+  elasticsearch:
+    enabled: true
+    volumeSize: 100Gi
+  kibana:
+    enabled: true
+  filebeat:
+    enabled: true
+
+# Service Mesh
+serviceMesh:
+  enabled: true
+  mtls: true
+  tracing:
+    enabled: true
+    samplingRate: 0.1

@@ -1,0 +1,27 @@
+server.name: kibana
+server.host: "0.0.0.0"
+server.port: 5601
+
+elasticsearch.hosts: ["http://elasticsearch:9200"]
+
+monitoring.ui.container.elasticsearch.enabled: true
+
+xpack.apm.enabled: true
+xpack.graph.enabled: true
+xpack.ml.enabled: true
+xpack.monitoring.enabled: true
+xpack.reporting.enabled: true
+xpack.security.enabled: false
+xpack.spaces.enabled: true
+
+logging:
+  appenders:
+    file:
+      type: file
+      fileName: /var/log/kibana/kibana.log
+      layout:
+        type: json
+  root:
+    appenders:
+      - default
+      - file

@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: social-media
+data:
+  NODE_ENV: "production"
+  AUTH_SERVICE_URL: "http://auth-service:5001"
+  POST_SERVICE_URL: "http://post-service:5002"
+  NOTIFICATION_SERVICE_URL: "http://notification-service:5003"
+  RABBITMQ_URL: "amqp://rabbitmq:5672"
+  REDIS_URL: "redis://redis:6379"
+  AWS_REGION: "us-east-1"
+  S3_BUCKET_NAME: "social-media-uploads-prod"
+  FRONTEND_URL: "https://app.socialmedia.com"
+  
+  # MongoDB URIs
+  AUTH_MONGODB_URI: "mongodb://auth-mongodb:27017/auth"
+  POST_MONGODB_URI: "mongodb://post-mongodb:27017/posts"
+  NOTIFICATION_MONGODB_URI: "mongodb://notification-mongodb:27017/notifications"

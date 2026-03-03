@@ -1,0 +1,26 @@
+{
+  "name": "social-media-microservices",
+  "version": "1.0.0",
+  "description": "Microservices Social Media Platform",
+  "scripts": {
+    "start": "chmod +x ./start.sh && ./start.sh",
+    "docker:up": "docker-compose up --build",
+    "docker:down": "docker-compose down",
+    "docker:logs": "docker-compose logs -f",
+    "docker:clean": "docker-compose down -v --rmi all",
+    "k8s:deploy": "kubectl apply -f kubernetes/",
+    "k8s:delete": "kubectl delete -f kubernetes/",
+    "test": "echo \"No tests specified\" && exit 0"
+  },
+  "dependencies": {
+    "concurrently": "^8.2.2",
+    "dotenv": "^16.3.1"
+  },
+  "overrides": {
+    "caniuse-lite": "1.0.30001579"
+  },
+  "engines": {
+    "node": ">=18.0.0",
+    "npm": ">=9.0.0"
+  }
+}

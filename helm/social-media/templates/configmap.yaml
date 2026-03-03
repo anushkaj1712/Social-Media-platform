@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Values.configMap.name }}
+  namespace: {{ .Release.Namespace }}
+data:
+  NODE_ENV: {{ .Values.environment }}
+  AUTH_SERVICE_URL: "http://{{ .Values.authService.name }}:{{ .Values.authService.service.port }}"
+  POST_SERVICE_URL: "http://{{ .Values.postService.name }}:{{ .Values.postService.service.port }}"
+  NOTIFICATION_SERVICE_URL: "http://{{ .Values.notificationService.name }}:{{ .Values.notificationService.service.port }}"
+  RABBITMQ_URL: "amqp://{{ .Values.rabbitmq.auth.username }}:{{ .Values.rabbitmq.auth.password }}@{{ .Values.rabbitmq.name }}:5672"
+  REDIS_URL: "redis://:{{ .Values.redis.auth.password }}@{{ .Values.redis.name }}:6379"
+  AWS_REGION: {{ .Values.aws.region }}
+  S3_BUCKET_NAME: {{ .Values.postService.s3.bucketName }}
+  FRONTEND_URL: "https://{{ .Values.frontend.ingress.host }}"
+  AUTH_MONGODB_URI: "mongodb://{{ .Values.mongodb.auth.username }}:{{ .Values.mongodb.auth.rootPassword }}@{{ .Values.mongodb.name }}:27017/{{ .Values.mongodb.auth.database }}?authSource=admin"
+  POST_MONGODB_URI: "mongodb://{{ .Values.mongodb.auth.username }}:{{ .Values.mongodb.auth.rootPassword }}@{{ .Values.mongodb.name }}:27017/{{ .Values.mongodb.auth.database }}?authSource=admin"
+  NOTIFICATION_MONGODB_URI: "mongodb://{{ .Values.mongodb.auth.username }}:{{ .Values.mongodb.auth.rootPassword }}@{{ .Values.mongodb.name }}:27017/{{ .Values.mongodb.auth.database }}?authSource=admin"

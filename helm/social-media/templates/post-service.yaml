@@ -1,0 +1,119 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.postService.name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: {{ .Values.postService.name }}
+    {{- include "social-media.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.postService.replicaCount }}
+  selector:
+    matchLabels:
+      app: {{ .Values.postService.name }}
+  template:
+    metadata:
+      labels:
+        app: {{ .Values.postService.name }}
+    spec:
+      containers:
+      - name: {{ .Values.postService.name }}
+        image: "{{ .Values.imageRegistry }}/{{ .Values.postService.image.repository }}:{{ .Values.postService.image.tag }}"
+        imagePullPolicy: {{ .Values.postService.image.pullPolicy }}
+        ports:
+        - containerPort: {{ .Values.postService.service.port }}
+        env:
+        - name: MONGODB_URI
+          valueFrom:
+            configMapKeyRef:
+              name: {{ .Values.configMap.name }}
+              key: POST_MONGODB_URI
+        - name: REDIS_URL
+          valueFrom:
+            configMapKeyRef:
+              name: {{ .Values.configMap.name }}
+              key: REDIS_URL
+        - name: RABBITMQ_URL
+          valueFrom:
+            configMapKeyRef:
+              name: {{ .Values.configMap.name }}
+              key: RABBITMQ_URL
+        - name: JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.secrets.name }}
+              key: jwt-secret
+        - name: AWS_ACCESS_KEY_ID
+          valueFrom:
+            secretKeyRef:
+              name: aws-secrets
+              key: access-key-id
+        - name: AWS_SECRET_ACCESS_KEY
+          valueFrom:
+            secretKeyRef:
+              name: aws-secrets
+              key: secret-access-key
+        - name: AWS_REGION
+          value: {{ .Values.aws.region }}
+        - name: S3_BUCKET_NAME
+          value: {{ .Values.postService.s3.bucketName }}
+        - name: FRONTEND_URL
+          valueFrom:
+            configMapKeyRef:
+              name: {{ .Values.configMap.name }}
+              key: FRONTEND_URL
+        resources:
+          {{- toYaml .Values.postService.resources | nindent 10 }}
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: {{ .Values.postService.service.port }}
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: {{ .Values.postService.service.port }}
+          initialDelaySeconds: 5
+          periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.postService.name }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  selector:
+    app: {{ .Values.postService.name }}
+  ports:
+  - port: {{ .Values.postService.service.port }}
+    targetPort: {{ .Values.postService.service.port }}
+  type: {{ .Values.postService.service.type }}
+---
+{{- if .Values.postService.autoscaling.enabled }}
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ .Values.postService.name }}-hpa
+  namespace: {{ .Release.Namespace }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ .Values.postService.name }}
+  minReplicas: {{ .Values.postService.autoscaling.minReplicas }}
+  maxReplicas: {{ .Values.postService.autoscaling.maxReplicas }}
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: {{ .Values.postService.autoscaling.targetCPUUtilizationPercentage }}
+  - type: Resource
+    resource:
+      name: memory
+      target:
+        type: Utilization
+        averageUtilization: {{ .Values.postService.autoscaling.targetMemoryUtilizationPercentage }}
+{{- end }}
